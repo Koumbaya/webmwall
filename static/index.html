@@ -563,7 +563,7 @@
       const ext = url.split('.').pop().toLowerCase();
       if (ext === 'gif')                                          mediaStats.gif    += delta;
       else if (ext === 'webm')                                    mediaStats.webm   += delta;
-      else if (ext === 'mp4')                                     mediaStats.mp4    += delta;
+      else if (ext === 'mp4' || ext === 'mov')                             mediaStats.mp4    += delta;
       else if (['jpg','jpeg','png','bmp','webp'].includes(ext))   mediaStats.images += delta;
       mediaStats.total += delta;
       updateFileCount();
@@ -589,8 +589,7 @@
     let specialItem = null; // the single grid-item currently doing the rapid-cycle effect (mutex)
     let specialSpawnTimeout = null;
     const SPECIAL_IMAGE_TYPES = ['jpg', 'jpeg', 'png', 'bmp', 'webp'];
-    const SPECIAL_IMAGE_COUNT = 10;
-    const SPECIAL_CYCLE_MS = 200;
+    const SPECIAL_CYCLE_MS = 160;
 
     function setSpeed(multiplier) {
       const speedMap = { '2x': 2, '4x': 4, '6x': 6 };
@@ -692,7 +691,7 @@
       const filters = [];
       if (filterGif.classList.contains('active')) filters.push('gif');
       if (filterWebm.classList.contains('active')) filters.push('webm');
-      if (filterMp4.classList.contains('active')) filters.push('mp4');
+      if (filterMp4.classList.contains('active'))    filters.push('mp4', 'mov');
       if (filterImages.classList.contains('active')) filters.push('jpg', 'png', 'bmp', 'jpeg', 'webp');
       return filters;
     }
@@ -779,7 +778,7 @@
       item.className = 'grid-item';
       item.dataset.url = url; // Store the URL for deletion
 
-      if (url.endsWith('.webm') || url.endsWith('.mp4')) {
+      if (url.endsWith('.webm') || url.endsWith('.mp4') || url.endsWith('.mov')) {
         const video = document.createElement('video');
         video.src = url;
         video.loop = true;
@@ -821,10 +820,8 @@
         video.src = '';
         video.load();
       }
-      if (item._specialInterval) {
-        clearInterval(item._specialInterval);
-        item._specialInterval = null;
-      }
+      clearTimeout(item._specialTimer);
+      item._specialTimer = null;
       if (item === specialItem) {
         specialItem = null;
         scheduleSpecialSpawn();
@@ -916,21 +913,27 @@
       return urls[0];
     }
 
-    function createSpecialGridItem(urls) {
+    function createSpecialGridItem(initialUrl) {
       const item = document.createElement('div');
       item.className = 'grid-item special-item';
-      item.dataset.url = urls[0];
+      item.dataset.url = initialUrl;
 
       const img = document.createElement('img');
-      img.src = urls[0];
+      img.src = initialUrl;
       item.appendChild(img);
 
-      let idx = 0;
-      item._specialInterval = setInterval(() => {
-        idx = (idx + 1) % urls.length;
-        img.src = urls[idx];
-        item.dataset.url = urls[idx];
-      }, SPECIAL_CYCLE_MS);
+      // Keep fetching fresh random images until the tile is released
+      const cycleNext = async () => {
+        let url = null;
+        try { url = await fetchRandomImageUrl(); } catch (e) { /* keep current image, retry next tick */ }
+        if (item._specialTimer === null) return; // tile was released mid-fetch
+        if (url) {
+          item.dataset.url = url;
+          img.src = url;
+        }
+        item._specialTimer = setTimeout(cycleNext, SPECIAL_CYCLE_MS);
+      };
+      item._specialTimer = setTimeout(cycleNext, SPECIAL_CYCLE_MS);
 
       // Add pin overlay
       const pinOverlay = document.createElement('div');
@@ -971,19 +974,15 @@
       const columnIndex = Math.floor(Math.random() * columns);
 
       try {
-        const urls = [];
-        for (let i = 0; i < SPECIAL_IMAGE_COUNT; i++) {
-          const url = await fetchRandomImageUrl();
-          if (url) urls.push(url);
-        }
+        const url = await fetchRandomImageUrl();
 
         // Conditions may have changed while fetching (filter toggled off, mode disabled, etc.)
-        if (urls.length === 0 || !specialModeEnabled || specialItem || !filterImages.classList.contains('active')) {
+        if (!url || !specialModeEnabled || specialItem || !filterImages.classList.contains('active')) {
           scheduleSpecialSpawn(1000);
           return;
         }
 
-        const item = createSpecialGridItem(urls);
+        const item = createSpecialGridItem(url);
         const img = item.querySelector('img');
         try {
           await new Promise((resolve, reject) => {
@@ -1385,7 +1384,7 @@
     function openFocus(url) {
       focusContent.innerHTML = '';
       let media;
-      if (url.endsWith('.webm') || url.endsWith('.mp4')) {
+      if (url.endsWith('.webm') || url.endsWith('.mp4') || url.endsWith('.mov')) {
         media = document.createElement('video');
         media.src = url;
         media.autoplay = true;
