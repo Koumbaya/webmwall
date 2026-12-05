@@ -148,7 +148,7 @@ func initVideoList() {
 
 	for _, entry := range entries {
 		ext := strings.ToLower(filepath.Ext(entry.Name()))
-		if !entry.IsDir() && (ext == ".webm" || ext == ".mp4" || ext == ".gif" || ext == ".jpg" || ext == ".webp" || ext == ".jpeg" || ext == ".png" || ext == ".bmp") {
+		if !entry.IsDir() && (ext == ".webm" || ext == ".mp4" || ext == ".mov" || ext == ".gif" || ext == ".jpg" || ext == ".webp" || ext == ".jpeg" || ext == ".png" || ext == ".bmp") {
 			videoFiles = append(videoFiles, "/videos/"+entry.Name())
 		}
 	}
@@ -294,7 +294,7 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 			stats.Gif++
 		case ".webm":
 			stats.Webm++
-		case ".mp4":
+		case ".mp4", ".mov":
 			stats.Mp4++
 		default:
 			if imageExts[ext] {

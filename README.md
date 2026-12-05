@@ -15,7 +15,7 @@ A full screen webm/images wall display. When launched in a folder it opens up a 
 
 ![](https://raw.githubusercontent.com/Koumbaya/webmwall/refs/heads/main/readme/toolbar.png)
 
-Supported filetypes: webm,mp4,gif,webp,png,bmp,jpg
+Supported filetypes: webm,mp4,mov,gif,webp,png,bmp,jpg
 
 Can handle tens of thousands of images/videos with a low footprint (takes around 350Mb of RAM in firefox for 24k+ images and fast scrolling, objects are garbage collected).
 
